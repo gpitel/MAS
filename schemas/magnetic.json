@@ -229,6 +229,9 @@
                             },
                             {
                                 "$ref": "#/$defs/magneticDatasheetCableCoreElectrical"
+                            },
+                            {
+                                "$ref": "#/$defs/magneticDatasheetBalunElectrical"
                             }
                         ]
                     }
@@ -314,6 +317,15 @@
                         "double",
                         "reinforced"
                     ]
+                },
+                "windingNames": {
+                    "description": "Winding labels as the datasheet prints them (e.g. 'PRI', 'AUX', 'SEC', 'L1'), in datasheet winding order: the order of the per-winding arrays of electrical[] (dcResistances, ratedCurrents), position 0 being the winding turnsRatios are referred to. Labels need not be unique (a sheet may print 'SEC' twice); windings are referenced by position, never by label. When numberOfWindings is present the array has that length (validator rule, not expressible in JSON Schema).",
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                        "type": "string",
+                        "minLength": 1
+                    }
                 }
             },
             "additionalProperties": false
@@ -1120,6 +1132,162 @@
             ],
             "additionalProperties": false
         },
+        "magneticDatasheetBalunElectrical": {
+            "title": "MagneticDatasheetBalunElectrical",
+            "description": "Datasheet electrical characteristics of a balun (unbalanced-to-balanced transformer): wire-wound, transmission-line, multilayer-ceramic (LTCC) or thin-film. RF performance is stated per frequency band in bands[], one entry per column or sub-range of the datasheet table. See MAS-RFC 0022.",
+            "type": "object",
+            "properties": {
+                "subtype": {
+                    "description": "Discriminator selecting this electrical variant.",
+                    "const": "balun"
+                },
+                "name": {
+                    "description": "Label of this connection configuration as given in the datasheet. Omit for a part with a single configuration.",
+                    "type": "string"
+                },
+                "construction": {
+                    "description": "How the balun is built. 'wireWound' = windings on a ferrite core; 'transmissionLine' = coaxial or printed coupled lines (Guanella / Marchand); 'multilayerCeramic' = LTCC or multilayer LC network; 'thinFilm' = thin-film on a substrate or silicon (IPD). Omit unless the sheet states it.",
+                    "type": "string",
+                    "enum": [
+                        "wireWound",
+                        "transmissionLine",
+                        "multilayerCeramic",
+                        "thinFilm"
+                    ]
+                },
+                "unbalancedImpedance": {
+                    "description": "Nominal unbalanced (single-ended) port impedance, in ohms.",
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                },
+                "balancedImpedance": {
+                    "description": "Nominal balanced port impedance, in ohms, measured differentially across the two balanced terminals (a sheet printing '2 x 50 Ω' states 100).",
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                },
+                "impedanceRatio": {
+                    "description": "Balanced / unbalanced impedance ratio, dimensionless (a '1:4' balun is 4). Only for a sheet that prints the ratio and not the port impedances. Never derived from the two fields above.",
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                },
+                "bands": {
+                    "description": "RF performance per frequency band, as printed.",
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                        "$ref": "#/$defs/magneticDatasheetBalunBand"
+                    }
+                },
+                "powerRatings": {
+                    "description": "RF power handling, one entry per printed temperature / signal condition.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "./utils.json#/$defs/rfPowerRating"
+                    }
+                },
+                "dcCurrents": {
+                    "description": "Maximum DC current per port, when printed (DC-feed / centre-tap baluns).",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/magneticDatasheetBalunDcCurrent"
+                    }
+                },
+                "dcResistances": {
+                    "description": "DC resistance per winding or port path, as printed, in ohms.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "./utils.json#/$defs/dimensionWithTolerance"
+                    }
+                },
+                "ratedVoltageDC": {
+                    "description": "Rated DC voltage, in V.",
+                    "type": "number",
+                    "minimum": 0
+                },
+                "withstandingVoltageDC": {
+                    "description": "DC withstanding (dielectric test) voltage, in V.",
+                    "type": "number",
+                    "minimum": 0
+                },
+                "insulationResistance": {
+                    "description": "Minimum insulation resistance, in ohms.",
+                    "type": "number",
+                    "minimum": 0
+                },
+                "dcIsolated": {
+                    "description": "True when the sheet states there is no DC path between the unbalanced and balanced ports.",
+                    "type": "boolean"
+                },
+                "dcFeed": {
+                    "description": "True when the sheet names a DC-feed / centre-tap terminal for biasing the balanced side.",
+                    "type": "boolean"
+                }
+            },
+            "required": [
+                "subtype"
+            ],
+            "additionalProperties": false
+        },
+        "magneticDatasheetBalunBand": {
+            "title": "MagneticDatasheetBalunBand",
+            "description": "One frequency band of a balun datasheet: the PEAS rfBandBase (frequency edges, insertion loss, return loss, VSWR) plus balun balance and rejection. insertionLoss is stored as printed: the excess loss over the ideal power split, which is how every sheet read for MAS-RFC 0022 prints it. Loss, balance and rejection figures are positive dB; phase balance is in degrees.",
+            "allOf": [
+                {
+                    "$ref": "./utils.json#/$defs/rfBandBase"
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "amplitudeBalance": {
+                            "description": "Amplitude imbalance between the two balanced outputs, in dB (magnitude).",
+                            "$ref": "./utils.json#/$defs/dimensionWithTolerance"
+                        },
+                        "phaseBalance": {
+                            "description": "Phase imbalance: deviation of the balanced outputs from 180 degrees, in degrees (magnitude). Degrees as printed: a documented exception to the radian rule (docs/units.md).",
+                            "$ref": "./utils.json#/$defs/dimensionWithTolerance"
+                        },
+                        "commonModeRejection": {
+                            "description": "Common-mode rejection ratio (CMRR), in dB.",
+                            "$ref": "./utils.json#/$defs/dimensionWithTolerance"
+                        },
+                        "attenuationPoints": {
+                            "description": "Out-of-band attenuation rows of a balun-filter combination.",
+                            "type": "array",
+                            "items": {
+                                "$ref": "./utils.json#/$defs/rfAttenuationPoint"
+                            }
+                        }
+                    }
+                }
+            ],
+            "unevaluatedProperties": false
+        },
+        "magneticDatasheetBalunDcCurrent": {
+            "title": "MagneticDatasheetBalunDcCurrent",
+            "description": "Maximum DC current through one port of a balun.",
+            "type": "object",
+            "properties": {
+                "port": {
+                    "description": "Port the current flows through.",
+                    "type": "string",
+                    "enum": [
+                        "unbalanced",
+                        "balanced",
+                        "centerTap"
+                    ]
+                },
+                "current": {
+                    "description": "Maximum DC current, in A.",
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                }
+            },
+            "required": [
+                "port",
+                "current"
+            ],
+            "additionalProperties": false
+        },
         "magneticDatasheetApplication": {
             "title": "MagneticDatasheetApplication",
             "description": "Application parameters published by the manufacturer in the datasheet. These describe the circuit the component was designed for, not the component's intrinsic electrical properties.",
@@ -1229,6 +1397,10 @@
                 "weight": {
                     "description": "Body weight in kilograms.",
                     "$ref": "./utils.json#/$defs/dimensionWithTolerance"
+                },
+                "pinout": {
+                    "description": "Per-terminal map of the finished part as its datasheet prints it (MAS-RFC 0024): one entry per terminal, built on the shared PEAS pin (pin, name, function). Winding terminals additionally state which datasheet winding(s) they terminate and at which end. Configuration-independent: it describes the package, not a series/parallel wiring of it.",
+                    "$ref": "#/$defs/magneticDatasheetPinout"
                 }
             },
             "additionalProperties": false
@@ -1264,6 +1436,151 @@
                 "rp",
                 "cp",
                 "lp"
+            ],
+            "additionalProperties": false
+        },
+        "magneticDatasheetPinout": {
+            "title": "MagneticDatasheetPinout",
+            "description": "Datasheet pinout of a finished magnetic part (MAS-RFC 0024). Items extend the shared PEAS pin with 'windings' through the sanctioned allOf idiom, sealed with unevaluatedProperties:false. A winding terminal (function windingStart, windingEnd, tap or windingTerminal) must carry 'windings', and a pin carrying 'windings' must have one of those four functions. With windingStart, windingEnd or tap every (winding, end) pair states its end; with windingTerminal (no polarity printed) no pair does. Rules JSON Schema cannot express (unique pin designators; winding indices 0..N-1 with N = part.numberOfWindings when present; at least one start and one finish pin per winding; function equal to the summary of windings[].end; a winding is either polarized (start and finish terminals) or unpolarized (exactly two windingTerminal pins, plus any taps); agreement with coil.functionalDescription[].connections) are checked by the MAS reference binding (MAS-RFC 0024, Validation).",
+            "type": "array",
+            "minItems": 1,
+            "items": {
+                "$ref": "#/$defs/magneticDatasheetPin"
+            }
+        },
+        "magneticDatasheetPin": {
+            "title": "MagneticDatasheetPin",
+            "description": "One terminal of a finished magnetic part: the PEAS pin triple, plus the winding(s) it terminates.",
+            "allOf": [
+                {
+                    "$ref": "https://psma.com/peas/utils.json#/$defs/pin"
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "windings": {
+                            "description": "The datasheet windings this terminal terminates, and at which end. Usually one entry; several when windings share a terminal (a stacked secondary whose sections share a return pin, a tap that is also the start of the next section). Several terminals with the same (winding, end) pair are one electrical node: a board must connect all of them (the sheet's 'tie 6+7').",
+                            "type": "array",
+                            "minItems": 1,
+                            "items": {
+                                "$ref": "#/$defs/magneticDatasheetPinWinding"
+                            }
+                        }
+                    }
+                },
+                {
+                    "if": {
+                        "required": [
+                            "windings"
+                        ]
+                    },
+                    "then": {
+                        "properties": {
+                            "function": {
+                                "enum": [
+                                    "windingStart",
+                                    "windingEnd",
+                                    "tap",
+                                    "windingTerminal"
+                                ]
+                            }
+                        }
+                    }
+                },
+                {
+                    "if": {
+                        "properties": {
+                            "function": {
+                                "enum": [
+                                    "windingStart",
+                                    "windingEnd",
+                                    "tap",
+                                    "windingTerminal"
+                                ]
+                            }
+                        },
+                        "required": [
+                            "function"
+                        ]
+                    },
+                    "then": {
+                        "required": [
+                            "windings"
+                        ]
+                    }
+                },
+                {
+                    "if": {
+                        "properties": {
+                            "function": {
+                                "enum": [
+                                    "windingStart",
+                                    "windingEnd",
+                                    "tap"
+                                ]
+                            }
+                        },
+                        "required": [
+                            "function"
+                        ]
+                    },
+                    "then": {
+                        "properties": {
+                            "windings": {
+                                "items": {
+                                    "required": [
+                                        "end"
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "if": {
+                        "properties": {
+                            "function": {
+                                "const": "windingTerminal"
+                            }
+                        },
+                        "required": [
+                            "function"
+                        ]
+                    },
+                    "then": {
+                        "properties": {
+                            "windings": {
+                                "items": {
+                                    "not": {
+                                        "required": [
+                                            "end"
+                                        ]
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            ],
+            "unevaluatedProperties": false
+        },
+        "magneticDatasheetPinWinding": {
+            "title": "MagneticDatasheetPinWinding",
+            "description": "One (winding, end) pair of a magnetic terminal.",
+            "type": "object",
+            "properties": {
+                "winding": {
+                    "description": "0-based position of the winding in datasheet winding order (see part.windingNames).",
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "end": {
+                    "description": "Which end of that winding the terminal is: start is the dot (polarity-marked) end as the datasheet's schematic prints it, finish the other end, tap an intermediate terminal. Same vocabulary as coil connection.end. Required when the pin's function is windingStart, windingEnd or tap; forbidden when it is windingTerminal (PEAS-RFC 0004: an end terminal of a winding whose datasheet prints no polarity mark), because then the sheet does not say which end is the start.",
+                    "$ref": "./magnetic/coil.json#/$defs/connection/properties/end"
+                }
+            },
+            "required": [
+                "winding"
             ],
             "additionalProperties": false
         }

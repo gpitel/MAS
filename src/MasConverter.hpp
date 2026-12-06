@@ -19,13 +19,56 @@
 // unity for matrix conditioning).
 
 #include <nlohmann/json.hpp>
+#include <functional>
+#include <optional>
+#include <stdexcept>
 #include <string>
+#include <vector>
 #include "Fidelity.hpp"
 
 namespace MAS {
 
+// Why a MAS lowering refused a part. Callers decide on this enum, never on the message text.
+enum class MasErrorReason {
+    MissingField,              // a value the model needs is not stated; fields() names it
+    WindingMismatch,           // the part's windings do not realise the circuit's wiring
+    AmbiguousConfiguration,    // several datasheet wiring configurations qualify
+    LeakageUnavailable,        // a common-mode choke states no leakage, and no leakage provider was given
+    LeakageInvalid,            // a stated or provided leakage cannot be realised (count, sign, >= the limit)
+    MultiLineLeakageUnmapped,  // a stated CMC leakage on a choke with more than two lines (no pairwise mapping)
+    DcResistanceCountMismatch  // dcResistances does not have one entry per winding
+};
+
+class MasConversionError : public std::runtime_error {
+public:
+    MasConversionError(MasErrorReason reason, std::vector<std::string> fields, const std::string& message)
+        : std::runtime_error(message), reason_(reason), fields_(std::move(fields)) {}
+    MasErrorReason reason() const { return reason_; }
+    const std::vector<std::string>& fields() const { return fields_; }
+private:
+    MasErrorReason reason_;
+    std::vector<std::string> fields_;
+};
+
+// wiredSecondaries: the number of secondary windings the circuit wires on this component (secondary{i} pins,
+// i = 1..n). Used ONLY for a bound catalogue record, which carries no inputs.designRequirements to state its
+// winding shape; a document with designRequirements takes the shape from its turnsRatios, as before.
+//
+// DATASHEET winding resistance: every stated dcResistances entry is rendered as a series R in its winding
+// (primary first, then secondary 1..n), so the leaf is then T + one R per winding.
+//
+// leakageOf (ABT #2705, Alf 2026-12-01 round 3): the caller-injected leakage source for a common-mode choke that
+// states no leakageInductance. It takes the whole PEAS magnetic record and returns one leakage inductance per
+// secondary (secondary 1..n, henries), each referred to the primary as the short-circuit inductance
+// Lp*(1 - k^2) (the quantity MKF's calculate_leakage_inductance returns, and the one the CIAS emitter turns into
+// K). It throws when it cannot compute it. MAS never computes leakage itself; an empty leakageOf and no stated
+// leakage throws MasConversionError(LeakageUnavailable).
+using LeakageOf = std::function<std::vector<double>(const nlohmann::json& magneticRecord)>;
+
 nlohmann::json mas_to_cias(const nlohmann::json& peas,
                            const PEAS::Fidelity& fidelity,
-                           const std::string& name = "transformer");
+                           const std::string& name = "transformer",
+                           std::optional<size_t> wiredSecondaries = std::nullopt,
+                           const LeakageOf& leakageOf = {});
 
 } // namespace MAS

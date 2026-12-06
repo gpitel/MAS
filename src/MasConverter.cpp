@@ -37,8 +37,8 @@ json make_magnetic_atom(double lp, const std::vector<double>& turnsRatios, const
 // The datasheetInfo.electrical configuration entry that realizes this leaf's winding shape.
 // `electrical` has one entry per connection configuration (subtype-discriminated oneOf); a converter
 // transformer/coupled-inductor slot (nsec > 0 secondaries) is realized by a `transformer` or
-// `coupledInductor` entry, a single-winding slot by an `inductor` entry. commonModeChoke / chipBead
-// wirings are different circuit roles and never candidates here. When several entries qualify,
+// `coupledInductor` (or `commonModeChoke`, ABT #2705) entry, a single-winding slot by an `inductor` entry.
+// chipBead wirings are a different circuit role and never candidates here. When several entries qualify,
 // narrow by a matching stated turnsRatios count; still-ambiguous data throws (the bind step must
 // record which configuration was selected — no silent pick).
 const json& select_datasheet_electrical(const json& electrical, size_t nsec,
@@ -49,12 +49,15 @@ const json& select_datasheet_electrical(const json& electrical, size_t nsec,
             throw std::runtime_error("MAS DATASHEET: malformed datasheetInfo.electrical entry of '" +
                                      name + "' (missing subtype discriminator)");
         const std::string st = e.at("subtype").get<std::string>();
-        const bool multi = (st == "transformer" || st == "coupledInductor");
+        // A common-mode choke is a coupled multi-winding part too (one winding per line, ABT #2705): it realises a
+        // slot wired with secondaries. Its circuit role (line filter) is the circuit's business, not this choice.
+        const bool multi = (st == "transformer" || st == "coupledInductor" || st == "commonModeChoke");
         if (nsec > 0 ? multi : st == "inductor") hits.push_back(&e);
     }
     if (hits.empty())
-        throw std::runtime_error(
-            "MAS DATASHEET: no " + std::string(nsec > 0 ? "transformer/coupledInductor" : "inductor") +
+        throw MasConversionError(MasErrorReason::WindingMismatch, {},
+            "MAS DATASHEET: no " +
+            std::string(nsec > 0 ? "transformer, coupledInductor or commonModeChoke" : "inductor") +
             " entry in datasheetInfo.electrical of '" + name + "' (" +
             std::to_string(electrical.size()) + " configuration(s) present)");
     if (hits.size() > 1) {
@@ -81,7 +84,8 @@ const json& select_datasheet_electrical(const json& electrical, size_t nsec,
                                 ? std::to_string(e->at("turnsRatios").size())
                                 : std::string("no turnsRatios")) + ")";
             }
-            throw std::runtime_error("MAS DATASHEET: no wiring configuration of '" + name + "' has " +
+            throw MasConversionError(MasErrorReason::WindingMismatch, {},
+                                     "MAS DATASHEET: no wiring configuration of '" + name + "' has " +
                                      std::to_string(nsec) + " secondary winding(s) — configurations: " +
                                      configs);
         }
@@ -90,7 +94,8 @@ const json& select_datasheet_electrical(const json& electrical, size_t nsec,
             if (!names.empty()) names += ", ";
             names += label(e);
         }
-        throw std::runtime_error("MAS DATASHEET: ambiguous datasheetInfo.electrical of '" + name +
+        throw MasConversionError(MasErrorReason::AmbiguousConfiguration, {},
+                                 "MAS DATASHEET: ambiguous datasheetInfo.electrical of '" + name +
                                  "' — " + std::to_string(narrowed.size()) +
                                  " qualifying configurations (" + names +
                                  "); the part data must disambiguate the wiring");
@@ -103,7 +108,47 @@ const json& select_datasheet_electrical(const json& electrical, size_t nsec,
 // stated turns ratios, and the leakage (or coupling coefficient, converted via Llk = Lp*(1-k^2))
 // the CIAS emitter derives K from. `nsec` (the circuit's winding count, from the seed's
 // designRequirements.turnsRatios) is the wiring truth the datasheet entry must realize.
-json datasheet_atom(const json& peas, size_t nsec, const std::string& name) {
+// The coil's functional description: the windings of a bound catalogue part, in order (primary first).
+const json& coil_windings(const json& mag, const std::string& name) {
+    if (!mag.contains("coil") || !mag.at("coil").is_object() || !mag.at("coil").contains("functionalDescription")
+        || !mag.at("coil").at("functionalDescription").is_array())
+        throw MasConversionError(MasErrorReason::MissingField, {"coil.functionalDescription"},
+                                 "MAS DATASHEET: '" + name + "' states no coil.functionalDescription (its windings)");
+    return mag.at("coil").at("functionalDescription");
+}
+
+// Winding resistance, one value per winding (primary, then secondary 1..nsec), from the entry's stated
+// dcResistances, each resolved with the PEAS resolver. Absent -> empty (no resistance is rendered). A
+// common-mode choke entry stating ONE value carries it for every line: the catalogue states CMC resistance per
+// line, and every CMC entry stating dcResistances (197 with a described coil, 2026-12-01) states exactly one.
+// Any other count throws.
+std::vector<double> winding_resistances(const json& e, size_t nsec, const std::string& subtype,
+                                        const std::string& name) {
+    std::vector<double> r;
+    if (!e.contains("dcResistances") || e.at("dcResistances").is_null()) return r;
+    const json& d = e.at("dcResistances");
+    const size_t nw = nsec + 1;
+    if (!d.is_array() || d.empty())
+        throw MasConversionError(MasErrorReason::DcResistanceCountMismatch, {"dcResistances"},
+                                 "MAS DATASHEET: dcResistances of '" + name + "' is not a non-empty array");
+    if (d.size() == nw) {
+        for (const auto& v : d) r.push_back(PEAS::resolve_dimensional_values(v));
+    } else if (subtype == "commonModeChoke" && d.size() == 1) {
+        r.assign(nw, PEAS::resolve_dimensional_values(d.at(0)));
+    } else {
+        throw MasConversionError(MasErrorReason::DcResistanceCountMismatch, {"dcResistances"},
+                                 "MAS DATASHEET: '" + name + "' states " + std::to_string(d.size()) +
+                                 " dcResistances for " + std::to_string(nw) + " winding(s)");
+    }
+    for (double v : r)
+        if (!(v > 0.0))
+            throw MasConversionError(MasErrorReason::DcResistanceCountMismatch, {"dcResistances"},
+                                     "MAS DATASHEET: '" + name + "' states a non-positive winding resistance");
+    return r;
+}
+
+json datasheet_atom(const json& peas, size_t nsec, const std::string& name, std::vector<double>& dcr,
+                    const LeakageOf& leakageOf) {
     const json& mag = peas.at("magnetic");
     if (!mag.contains("manufacturerInfo") || !mag.at("manufacturerInfo").is_object())
         throw std::runtime_error("MAS DATASHEET: magnetic.manufacturerInfo missing on '" + name +
@@ -136,6 +181,74 @@ json datasheet_atom(const json& peas, size_t nsec, const std::string& name) {
         throw std::runtime_error("MAS DATASHEET: " + subtype + " entry of '" + name +
                                  "' has no inductance");
     const double lp = PEAS::resolve_dimensional_values(e.at("inductance"));
+    dcr = winding_resistances(e, nsec, subtype, name);
+
+    if (subtype == "commonModeChoke") {
+        // One winding per line on one core. MAS defines a CMC entry's `inductance` as THE per-line common-mode
+        // inductance, so every line has the same inductance and the line-to-line ratio is 1 by that definition.
+        // When the record also describes its coil, the coil is checked against it (744824310: 48/48 turns); a
+        // record without a coil (e.g. PLT10HN401100P0) takes its line count from the circuit wiring.
+        if (mag.contains("coil") && !mag.at("coil").is_null()) {
+            const json& w = coil_windings(mag, name);
+            if (w.size() != nsec + 1)
+                throw MasConversionError(MasErrorReason::WindingMismatch, {"coil.functionalDescription"},
+                                         "MAS DATASHEET: common-mode choke '" + name + "' has " +
+                                         std::to_string(w.size()) + " winding(s); the circuit wires " +
+                                         std::to_string(nsec + 1));
+            for (const auto& wi : w)
+                if (!wi.contains("numberTurns") || !wi.at("numberTurns").is_number()
+                    || wi.at("numberTurns").get<double>() != w.at(0).at("numberTurns").get<double>())
+                    throw MasConversionError(MasErrorReason::WindingMismatch,
+                                             {"coil.functionalDescription.numberTurns"},
+                                             "MAS DATASHEET: common-mode choke '" + name + "' windings do not all "
+                                             "state the same numberTurns");
+        }
+        const std::vector<double> ratios(nsec, 1.0);
+        json leakage = json::array();
+        if (e.contains("leakageInductance") && !e.at("leakageInductance").is_null()) {
+            // A stated CMC leakageInductance is the TOTAL differential-mode inductance: both lines in series,
+            // windings opposed (Alf 2026-12-01, round 3). In the coupled model L1 = L2 = L, M = k*L, that series-
+            // opposed inductance is 2*L*(1 - k), i.e. each line's leakage L*(1 - k) is stated/2, and
+            // k = 1 - (stated/2)/L. The CIAS emitter carries leakage as the primary-referred short-circuit value
+            // Llk = Lp*(1 - k^2), from which it re-derives exactly this k, so that is the value carried.
+            // Defined for a two-line choke only: with more lines the emitter couples secondary pairs as
+            // k_i*k_j, which cannot keep every line pair at the stated DM inductance.
+            if (nsec != 1)
+                throw MasConversionError(MasErrorReason::MultiLineLeakageUnmapped, {"leakageInductance"},
+                                         "MAS DATASHEET: common-mode choke '" + name + "' states a differential-"
+                                         "mode leakageInductance for " + std::to_string(nsec + 1) + " lines; the "
+                                         "pairwise mapping is defined for two lines only");
+            const double ldm = PEAS::resolve_dimensional_values(e.at("leakageInductance"));
+            if (!(ldm > 0.0) || !(ldm < 2.0 * lp))
+                throw MasConversionError(MasErrorReason::LeakageInvalid, {"leakageInductance"},
+                                         "MAS DATASHEET: common-mode choke '" + name + "' states a differential-"
+                                         "mode inductance that is not in (0, 2*L_cm)");
+            const double k = 1.0 - 0.5 * ldm / lp;
+            leakage.push_back(json{{"nominal", lp * (1.0 - k * k)}});
+        } else {
+            // No stated leakage: it is the caller's leakage provider's to compute (MKF / PyOpenMagnetics:
+            // magnetic_autocomplete on the record's core + coil, then calculate_leakage_inductance). Kirchhoff
+            // and MAS never derive it. The winding layout behind that value is MKF's assumption.
+            if (!leakageOf)
+                throw MasConversionError(MasErrorReason::LeakageUnavailable, {"leakageInductance"},
+                                         "MAS DATASHEET: common-mode choke '" + name + "' states no leakage, and "
+                                         "no leakage provider was given to compute it");
+            const std::vector<double> lk = leakageOf(peas);
+            if (lk.size() != nsec)
+                throw MasConversionError(MasErrorReason::LeakageInvalid, {"leakageInductance"},
+                                         "MAS DATASHEET: the leakage provider returned " + std::to_string(lk.size()) +
+                                         " value(s) for common-mode choke '" + name + "' with " +
+                                         std::to_string(nsec) + " secondary line(s)");
+            for (double v : lk) {
+                if (!(v > 0.0) || !(v < lp))
+                    throw MasConversionError(MasErrorReason::LeakageInvalid, {"leakageInductance"},
+                                             "MAS DATASHEET: the leakage provider returned a leakage outside "
+                                             "(0, L_cm) for common-mode choke '" + name + "'");
+                leakage.push_back(json{{"nominal", v}});
+            }
+        }
+        return make_magnetic_atom(lp, ratios, leakage);
+    }
 
     // Turns ratios: the datasheet-stated values, count-checked against the circuit wiring. A
     // coupledInductor stating ONE per-winding inductance and no ratios has equal windings by
@@ -190,16 +303,22 @@ json winding_net(const std::string& port, const std::string& comp, const std::st
 
 } // namespace
 
-json mas_to_cias(const json& peas, const PEAS::Fidelity& fidelity, const std::string& name) {
+json mas_to_cias(const json& peas, const PEAS::Fidelity& fidelity, const std::string& name,
+                 std::optional<size_t> wiredSecondaries, const LeakageOf& leakageOf) {
     using Origin = PEAS::Fidelity::Origin;
 
-    if (!peas.contains("inputs") || !peas.at("inputs").contains("designRequirements"))
-        throw std::runtime_error("MAS: inputs.designRequirements missing");
+    // A bound catalogue record carries no inputs (catalogue records are not standalone PEAS documents): its
+    // winding shape is the circuit's wiring (wiredSecondaries), and only its datasheet can model it.
+    const bool hasRequirements = peas.contains("inputs") && peas.at("inputs").is_object()
+                                 && peas.at("inputs").contains("designRequirements");
+    if (!hasRequirements && !(fidelity.origin == Origin::DATASHEET && wiredSecondaries))
+        throw MasConversionError(MasErrorReason::MissingField, {"inputs.designRequirements"},
+                                 "MAS: inputs.designRequirements missing");
 
     // Winding terminals are the same regardless of fidelity: primary plus one winding per turns
     // ratio. (The turns ratios also tell the CIAS emitter how many subckt ports to wire.)
     std::vector<double> turnsRatios;
-    {
+    if (hasRequirements) {
         const json& drj = peas.at("inputs").at("designRequirements");
         if (drj.contains("turnsRatios"))
             for (const auto& tr : drj.at("turnsRatios")) {
@@ -218,7 +337,10 @@ json mas_to_cias(const json& peas, const PEAS::Fidelity& fidelity, const std::st
             }
     }
 
-    // Ports + connections: primary (w0) plus one winding per turns ratio.
+    // The number of secondary windings: one per turns ratio of the requirements, else the circuit's wiring.
+    const size_t nsec = hasRequirements ? turnsRatios.size() : *wiredSecondaries;
+
+    // Ports + connections: primary (w0) plus one winding per secondary.
     json ports = json::array();
     json connections = json::array();
     const char* comp = "T";
@@ -228,7 +350,7 @@ json mas_to_cias(const json& peas, const PEAS::Fidelity& fidelity, const std::st
     connections.push_back(winding_net("primary_start", comp, "primary_start"));
     connections.push_back(winding_net("primary_end",   comp, "primary_end"));
 
-    for (size_t i = 0; i < turnsRatios.size(); ++i) {
+    for (size_t i = 0; i < nsec; ++i) {
         const std::string idx = std::to_string(i + 1);
         const std::string s = "secondary" + idx + "_start";
         const std::string e = "secondary" + idx + "_end";
@@ -249,6 +371,7 @@ json mas_to_cias(const json& peas, const PEAS::Fidelity& fidelity, const std::st
     //    manufacturerInfo.datasheetInfo.electrical configuration entry.
     //  - REQUIREMENTS (ideal): a coupled-inductor (L + K) model from designRequirements.
     json atomData;
+    std::vector<double> dcr;   // DATASHEET winding resistances (primary, secondary 1..n); empty = none stated
     if (fidelity.origin == Origin::MKF_MODEL) {
         if (!peas.contains("magnetic") || !peas.at("magnetic").is_object()
             || !peas.contains("outputs") || !peas.at("outputs").is_object()
@@ -263,7 +386,7 @@ json mas_to_cias(const json& peas, const PEAS::Fidelity& fidelity, const std::st
     } else if (fidelity.origin == Origin::DATASHEET) {
         if (!peas.contains("magnetic") || !peas.at("magnetic").is_object())
             throw std::runtime_error("MAS DATASHEET: 'magnetic' component missing from PEAS document");
-        atomData = datasheet_atom(peas, turnsRatios.size(), name);
+        atomData = datasheet_atom(peas, nsec, name, dcr, leakageOf);
     } else {
         auto dr = peas.at("inputs").at("designRequirements").get<DesignRequirements>();
         const double lp = PEAS::resolve_dimensional_values(dr.get_magnetizing_inductance());
@@ -282,6 +405,29 @@ json mas_to_cias(const json& peas, const PEAS::Fidelity& fidelity, const std::st
 
     json components = json::array();
     components.push_back(json{{"name", comp}, {"data", atomData}});
+
+    // DATASHEET winding resistance (Alf 2026-12-01): each stated dcResistances value becomes a series R between
+    // the winding's start port and the winding: port <w>_start -> R<w> -> T.<w>_start.
+    if (!dcr.empty()) {
+        if (dcr.size() != nsec + 1)
+            throw std::logic_error("MAS: winding resistance count does not match the winding count");
+        auto winding = [](size_t w) { return w == 0 ? std::string("primary") : "secondary" + std::to_string(w); };
+        for (size_t w = 0; w <= nsec; ++w) {
+            const std::string start = winding(w) + "_start";
+            const std::string rname = w == 0 ? "Rpri" : "Rsec" + std::to_string(w);
+            json r;
+            r["resistor"] = json::object();
+            r["inputs"]["designRequirements"]["resistance"]["nominal"] = dcr[w];
+            components.push_back(json{{"name", rname}, {"data", r}});
+            for (auto& c : connections)
+                if (c.at("name") == start) {
+                    c = json{{"name", start}, {"endpoints", json::array({
+                        json{{"component", rname}, {"pin", "1"}}, json{{"port", start}}})}};
+                }
+            connections.push_back(json{{"name", start + "_dcr"}, {"endpoints", json::array({
+                json{{"component", rname}, {"pin", "2"}}, json{{"component", comp}, {"pin", start}}})}});
+        }
+    }
 
     json leaf;
     leaf["name"] = name;
