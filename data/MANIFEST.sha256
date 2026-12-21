@@ -2,7 +2,7 @@
 # Regenerate with scripts/check-data-sync.py --write in the same commit that
 # changes data/, so a consumer can always tell a genuine copy from a stale one.
 0c6cdd7252355a3772a6cb37a4500244a95c811eb5e0984695fec63ccdb5a99d  advanced_core_materials.ndjson
-63864c0f7cde8d9cc2cbc4aded4a73a7857c8ebc96f6a15b87fbe6793d6dedfa  bobbins.ndjson
+ba5d03798592cda0d7eff938a238b02cff8484ea3dc9c432da034770d0721450  bobbins.ndjson
 e24a38ecbb1ee1292b8471db661dc17ac7648e50eced06bcdeb984a566f8f93c  core_materials.ndjson
 7a1712d8d70f124678f5a987e7e994a2e1262281e69c7810ae7ab6eff647c933  core_shapes.ndjson
 0d81c66c95cae2a717ea8eed066623ce82cbc7a6654060aabd2acb09a18af4ef  cores.ndjson

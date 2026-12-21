@@ -19,7 +19,7 @@ MAJOR.
 
 ## [Unreleased]
 
-The next release is **3.2.0-gpitel.1** (`VERSION`; 2.0.0 was never tagged, the additive `pcbDesignRules.layerToLayer` below raised it to 2.1.0, the additive bobbin family `ei` to 2.2.0, the additive material `density`/`provenance` to 2.3.0, the additive wire-material `specificHeat` to 2.4.0, the relaxed core/winding loss bounds to 2.5.0, the additive connection `leadConductor`/`exit` to 2.6.0,, the relaxed datasheet reactance sign to 2.7.0, the additive core `effectiveParameters.fillFactor` to 2.8.0, the additive datasheet coupled-inductor curves to 2.9.0, the additive datasheet balun variant to 2.10.0, the additive datasheet pinout to 2.11.0, the inherited PEAS `manufacturerInfo.orderableCodes` (MAS-RFC 0025) to 2.12.0, the additive bobbin `pinout.railDistance` to 2.13.0, the additive bobbin `pinout.railBlocks` to 2.14.0, the 43 renamed Norwe bobbin records in the *Breaking* block below to 3.0.0, the `pinout.railBlocks` data added to 27 more Norwe formers after it to 3.1.0, and the additive full-design fields below to 3.2.0-gpitel.1, a pre-release of the gpitel fork), a MAJOR one relative to 1.0.0 and to 2.x: the *Breaking* block below removes the
+The next release is **3.2.0-gpitel.2** (`VERSION`; 2.0.0 was never tagged, the additive `pcbDesignRules.layerToLayer` below raised it to 2.1.0, the additive bobbin family `ei` to 2.2.0, the additive material `density`/`provenance` to 2.3.0, the additive wire-material `specificHeat` to 2.4.0, the relaxed core/winding loss bounds to 2.5.0, the additive connection `leadConductor`/`exit` to 2.6.0,, the relaxed datasheet reactance sign to 2.7.0, the additive core `effectiveParameters.fillFactor` to 2.8.0, the additive datasheet coupled-inductor curves to 2.9.0, the additive datasheet balun variant to 2.10.0, the additive datasheet pinout to 2.11.0, the inherited PEAS `manufacturerInfo.orderableCodes` (MAS-RFC 0025) to 2.12.0, the additive bobbin `pinout.railDistance` to 2.13.0, the additive bobbin `pinout.railBlocks` to 2.14.0, the 43 renamed Norwe bobbin records in the *Breaking* block below to 3.0.0, the `pinout.railBlocks` data added to 27 more Norwe formers after it to 3.1.0, the additive full-design fields below to 3.2.0-gpitel.1, a pre-release of the gpitel fork, and the `pinout.railBlocks` data added to two Ferroxcube formers to 3.2.0-gpitel.2), a MAJOR one relative to 1.0.0 and to 2.x: the *Breaking* block below removes the
 top-level `masVersion` and `masConformance` fields, renames/replaces material records
 (`TMFD`, `Metglas`, `Finemet`) and turns the core coating thickness from a number into a
 `dimensionWithTolerance`, so a document that uses any of them becomes invalid or stops
@@ -69,6 +69,17 @@ requirement relaxed.
   `single`), `dimensions` and `coordinates` of its center, in m. Stated on two Norwe ETD 39 formers
   (90575-186, 90644-186). Additive: existing documents validate unchanged.
   Measured on their drawings, it is now stated on 62 Norwe formers (35 at 3.0.0, 27 added since).
+
+- **The pin rail of the two Ferroxcube horizontal formers, as `pinout.railBlocks`.**
+  `CSH-EP13-2S-10P` and `CPH-ETD29-1S-13P` (fork records) state the rail their labels `a`, `b`,
+  `r1` and `r3` already describe: one `perRow` block, `a` long across the axis, from the end
+  flange's outer face out to `b`/2 along it, and from `r3` to `r1` below the axis. On the ETD29
+  the block is 0.0625 mm thicker than its label `b1` (7.0625 against 7.0 mm), because it starts
+  at the processed flange face, as MKF's label rule does, not at `b`/2 - `b1`. Since ABT #3622,
+  MKF places pins only from a stated rail (vertical PQ formers with `H1` and `H3` aside), so
+  both formers had lost their pins (10 and 13). The pins placed from these blocks are the ones
+  the label rule placed, to 1e-18 m. Data only: the schema is unchanged; `VERSION` goes to
+  3.2.0-gpitel.2.
 
 - **Pin rail position on a bobbin's pinout (ABT #3614).** Optional `pinout.railDistance`
   (`magnetic/bobbin.json#/$defs/pinout`, > 0, m): from the centre of the main column to the pin
