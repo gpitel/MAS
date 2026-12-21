@@ -108,6 +108,33 @@
                                 ]
                             },
                             "minItems": 1
+                        },
+                        "testVoltage": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "title": "testVoltage",
+                            "required": [
+                                "voltage"
+                            ],
+                            "description": "Hi-pot (dielectric withstand) test applied to each built part. Absent means the design states none.",
+                            "properties": {
+                                "voltage": {
+                                    "type": "number",
+                                    "description": "V rms, or V for DC"
+                                },
+                                "voltageType": {
+                                    "title": "voltageType",
+                                    "enum": [
+                                        "AC",
+                                        "DC"
+                                    ],
+                                    "description": "Absent means not stated."
+                                },
+                                "duration": {
+                                    "type": "number",
+                                    "description": "s"
+                                }
+                            }
                         }
                     },
                     "additionalProperties": false
@@ -187,6 +214,112 @@
                 },
                 "wiringTechnology": {
                     "$ref": "../utils.json#/$defs/wiringTechnology"
+                },
+                "ratedApparentPower": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "description": "VA. Absent means not specified; never derived."
+                },
+                "phases": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "Absent means 1."
+                },
+                "sizing": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "title": "sizing",
+                    "description": "Targets of the legacy area-product method and hand-entered Lotus inputs. Absent means generate cannot run the Lotus formulas.",
+                    "properties": {
+                        "targetFluxDensity": {
+                            "type": "number",
+                            "description": "T"
+                        },
+                        "targetCurrentDensity": {
+                            "type": "number",
+                            "description": "A/m2"
+                        },
+                        "waveformFactor": {
+                            "type": "number",
+                            "description": "k1"
+                        },
+                        "stackingFactor": {
+                            "type": "number",
+                            "description": "k2"
+                        },
+                        "windowUtilization": {
+                            "type": "number",
+                            "description": "k3"
+                        },
+                        "coolingDucts": {
+                            "type": "integer",
+                            "minimum": 0
+                        },
+                        "coreLossDensity": {
+                            "type": "number",
+                            "description": "W/m3"
+                        },
+                        "legacyCoreType": {
+                            "title": "legacyCoreType",
+                            "enum": [
+                                "lamination",
+                                "ferrite",
+                                "toroid",
+                                "powder"
+                            ]
+                        },
+                        "breaks": {
+                            "type": "integer",
+                            "minimum": 0
+                        },
+                        "setInductance": {
+                            "type": "number",
+                            "description": "H. Lset of an inductor design. Not a current."
+                        },
+                        "windingMargin": {
+                            "type": "number",
+                            "description": "m. Margin at each end of the tube."
+                        },
+                        "dowellLayers": {
+                            "type": "array",
+                            "items": {
+                                "type": "integer",
+                                "minimum": 1
+                            },
+                            "description": "Hand-entered Lotus input, per winding, functionalDescription order. Read by the termination and construction drawings."
+                        }
+                    }
+                },
+                "productionTest": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "title": "productionTest",
+                    "description": "Limits of the tests run on each built part. Each tolerance is a fraction of the expected reading: 0.1 means plus or minus 10 %. Absent means the design states no test limits.",
+                    "properties": {
+                        "voltageTolerance": {
+                            "type": "number",
+                            "minimum": 0,
+                            "exclusiveMaximum": 1,
+                            "description": "No-load voltage test."
+                        },
+                        "inductanceTolerance": {
+                            "type": "number",
+                            "minimum": 0,
+                            "exclusiveMaximum": 1,
+                            "description": "Inductance test."
+                        },
+                        "resistanceTolerance": {
+                            "type": "number",
+                            "minimum": 0,
+                            "exclusiveMaximum": 1,
+                            "description": "DC resistance test."
+                        },
+                        "inductanceTestFrequency": {
+                            "type": "number",
+                            "exclusiveMinimum": 0,
+                            "description": "Hz. Frequency of the inductance test."
+                        }
+                    }
                 }
             },
             "required": [

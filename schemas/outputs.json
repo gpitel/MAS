@@ -48,6 +48,33 @@
         },
         "insulationCoordination": {
             "$ref": "https://psma.com/peas/outputs/insulationCoordination.json"
+        },
+        "runRecord": {
+            "description": "How this item was generated. Absent means the item states no run record.",
+            "$ref": "#/$defs/runRecord"
+        },
+        "lotusResults": {
+            "description": "Results of the Lotus formulas. Absent means not run.",
+            "$ref": "#/$defs/lotusResults"
+        },
+        "omRun": {
+            "description": "Facts of the OpenMagnetics run with no standard field. Absent means the engine was not run.",
+            "$ref": "#/$defs/omRun"
+        },
+        "legSymmetry": {
+            "description": "Two-leg figures beside one leg scaled by symmetry. Absent for a one-leg design.",
+            "$ref": "#/$defs/legSymmetry"
+        },
+        "pictures": {
+            "description": "Index of the pictures in the archive beside this file. Absent means none were made.",
+            "type": "array",
+            "items": {
+                "$ref": "#/$defs/archivePicture"
+            }
+        },
+        "materials": {
+            "description": "The bill of materials as looked up at generate. Absent means no lookup was made.",
+            "$ref": "#/$defs/materials"
         }
     },
     "required": [],
@@ -950,6 +977,784 @@
                 "frequency"
             ],
             "additionalProperties": false
+        },
+        "sha256": {
+            "description": "A sha256 digest: 'sha256:' and 64 lowercase hex digits.",
+            "type": "string",
+            "pattern": "^sha256:[0-9a-f]{64}$"
+        },
+        "stageName": {
+            "title": "stageName",
+            "enum": [
+                "lotus",
+                "omRun",
+                "legSymmetry",
+                "schematic",
+                "construction",
+                "termination",
+                "plots",
+                "views",
+                "materials"
+            ]
+        },
+        "refusal": {
+            "title": "stageRefusal",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+                "kind",
+                "reason"
+            ],
+            "properties": {
+                "kind": {
+                    "title": "stageRefusalKind",
+                    "enum": [
+                        "engine",
+                        "service",
+                        "input",
+                        "missingTool"
+                    ],
+                    "description": "service and missingTool clear when the service is up or the tool installed. engine and input do not."
+                },
+                "service": {
+                    "type": "string",
+                    "description": "A software row name."
+                },
+                "reason": {
+                    "type": "string",
+                    "description": "Plain text, unescaped. Never put it in a table note cell."
+                }
+            }
+        },
+        "measured": {
+            "title": "measuredValue",
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Exactly one of value and refusal is present. The layout validator enforces it.",
+            "properties": {
+                "value": {
+                    "type": "number"
+                },
+                "refusal": {
+                    "type": "string"
+                }
+            }
+        },
+        "runRecord": {
+            "title": "outputRunRecord",
+            "type": "object",
+            "additionalProperties": false,
+            "description": "How this item was generated: per stage, its status, input hash, date and software. Absent means the item states no run record.",
+            "required": [
+                "hashRule",
+                "generationId",
+                "outputsDigest",
+                "stages"
+            ],
+            "properties": {
+                "generatedAt": {
+                    "type": "string",
+                    "description": "ISO 8601 UTC. The latest stage date. Printed, never compared."
+                },
+                "inputHash": {
+                    "$ref": "#/$defs/sha256",
+                    "description": "Summary hash of inputs and magnetic as last generated. Informational; staleness uses the per-stage hashes."
+                },
+                "hashRule": {
+                    "type": "string",
+                    "description": "Name of the canonical form and the per-stage pointer table, e.g. mas-input-canonical-1. A reader that does not know it treats every stage as stale."
+                },
+                "generationId": {
+                    "$ref": "#/$defs/sha256",
+                    "description": "sha256 over outputsDigest and each archive member's path and sha256 (section 10.3)."
+                },
+                "outputsDigest": {
+                    "$ref": "#/$defs/sha256",
+                    "description": "sha256 of the canonical form of outputs[0] with generationId and outputsDigest removed. A hand edit of any stored number changes it."
+                },
+                "resultsVersion": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "Optional, hand-bumped, to force a regenerate. Absent means staleness is decided by the stage hashes alone."
+                },
+                "archive": {
+                    "title": "outputArchive",
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                        "fileName"
+                    ],
+                    "description": "The picture archive. Absent means the pair has no pictures.",
+                    "properties": {
+                        "fileName": {
+                            "type": "string",
+                            "description": "File beside this one."
+                        }
+                    }
+                },
+                "forkKeys": {
+                    "title": "runRecordForkKeys",
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                        "pointers",
+                        "hash"
+                    ],
+                    "description": "Fork-only keys present in the inputs at generate, so a tool that drops them is caught. Absent means none were recorded.",
+                    "properties": {
+                        "pointers": {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            },
+                            "description": "Sorted JSON pointers of fork-only keys present in the inputs at generate."
+                        },
+                        "hash": {
+                            "$ref": "#/$defs/sha256"
+                        }
+                    }
+                },
+                "stages": {
+                    "type": "array",
+                    "items": {
+                        "title": "outputStage",
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                            "name",
+                            "status"
+                        ],
+                        "properties": {
+                            "name": {
+                                "$ref": "#/$defs/stageName"
+                            },
+                            "status": {
+                                "title": "stageStatus",
+                                "enum": [
+                                    "ok",
+                                    "refused",
+                                    "notRun"
+                                ]
+                            },
+                            "refusal": {
+                                "$ref": "#/$defs/refusal"
+                            },
+                            "generatedAt": {
+                                "type": "string",
+                                "description": "ISO 8601 UTC. Time this stage last ran."
+                            },
+                            "inputHash": {
+                                "$ref": "#/$defs/sha256",
+                                "description": "Hash of this stage's input pointer set (section 11.1)."
+                            },
+                            "software": {
+                                "type": "array",
+                                "description": "Rows this stage depended on, as recorded.",
+                                "items": {
+                                    "title": "softwareRecord",
+                                    "type": "object",
+                                    "additionalProperties": false,
+                                    "required": [
+                                        "name",
+                                        "kind",
+                                        "isOk"
+                                    ],
+                                    "properties": {
+                                        "name": {
+                                            "type": "string",
+                                            "description": "A programTree row is named by its path set."
+                                        },
+                                        "kind": {
+                                            "title": "softwareRecordKind",
+                                            "enum": [
+                                                "programTree",
+                                                "wheel",
+                                                "wasm",
+                                                "tool",
+                                                "python",
+                                                "dataFile"
+                                            ]
+                                        },
+                                        "isOk": {
+                                            "type": "boolean",
+                                            "description": "Probe verdict at generate time. Failed rows are kept: they explain missing pictures. A failed row with no hash, commit or version recorded nothing to compare."
+                                        },
+                                        "isRequired": {
+                                            "type": "boolean"
+                                        },
+                                        "repository": {
+                                            "type": "string"
+                                        },
+                                        "commit": {
+                                            "type": "string"
+                                        },
+                                        "paths": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "string"
+                                            },
+                                            "description": "programTree: repo paths hashed."
+                                        },
+                                        "treeHash": {
+                                            "$ref": "#/$defs/sha256",
+                                            "description": "programTree: hash of the sorted (path, blob id) list under paths."
+                                        },
+                                        "isDirty": {
+                                            "type": "boolean",
+                                            "description": "Files under paths differed from HEAD, untracked included. Always stale."
+                                        },
+                                        "contentHash": {
+                                            "$ref": "#/$defs/sha256",
+                                            "description": "dataFile: bytes after LF normalisation. wasm: the binary."
+                                        },
+                                        "version": {
+                                            "type": "string",
+                                            "description": "tool, python, wheel: the package or tool version, e.g. PyOpenMagnetics 1.7.43."
+                                        },
+                                        "mkfCommit": {
+                                            "type": "string",
+                                            "description": "wheel: full MKF commit the wheel was built from."
+                                        },
+                                        "masCommit": {
+                                            "type": "string",
+                                            "description": "wheel: full MAS commit the wheel was built from."
+                                        }
+                                    }
+                                }
+                            },
+                            "softwareDigest": {
+                                "$ref": "#/$defs/sha256",
+                                "description": "sha256 of the canonical list of this stage's software rows. Detects a hand edit of the rows."
+                            },
+                            "runParameters": {
+                                "type": "object",
+                                "additionalProperties": {
+                                    "type": [
+                                        "number",
+                                        "string",
+                                        "boolean"
+                                    ]
+                                },
+                                "description": "Settings of the run that are not outputs (plot colours, oversample). Wire temperature is in windingLosses.temperature."
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "lotusResults": {
+            "title": "lotusResults",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+                "design",
+                "windings"
+            ],
+            "description": "Results of the Lotus formulas as the program reproduces them, SI. Absent means not run.",
+            "properties": {
+                "design": {
+                    "title": "lotusDesignResults",
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                        "effectiveAreaAdjusted": {
+                            "type": "number",
+                            "description": "aeAdj, m2"
+                        },
+                        "aeacRequired": {
+                            "type": "number",
+                            "description": "m4"
+                        },
+                        "aeacAvailable": {
+                            "type": "number",
+                            "description": "m4"
+                        },
+                        "aeacAdjusted": {
+                            "type": "number",
+                            "description": "m4"
+                        },
+                        "airGap": {
+                            "type": "number",
+                            "description": "m"
+                        },
+                        "airGapAdjusted": {
+                            "type": "number",
+                            "description": "m"
+                        },
+                        "windingMass": {
+                            "type": "number",
+                            "description": "kg"
+                        },
+                        "coreMass": {
+                            "type": "number",
+                            "description": "kg"
+                        },
+                        "windingVolume": {
+                            "type": "number",
+                            "description": "m3"
+                        },
+                        "coreVolume": {
+                            "type": "number",
+                            "description": "m3"
+                        },
+                        "k3Calculated": {
+                            "type": "number"
+                        },
+                        "k2k3": {
+                            "type": "number"
+                        },
+                        "ductArea": {
+                            "type": "number",
+                            "description": "m2"
+                        },
+                        "peakFluxDensity": {
+                            "type": "number",
+                            "description": "bm, T"
+                        },
+                        "acFluxDensity": {
+                            "type": "number",
+                            "description": "bac, T"
+                        },
+                        "coreLoss": {
+                            "type": "number",
+                            "description": "W"
+                        },
+                        "windingLoss": {
+                            "type": "number",
+                            "description": "W"
+                        },
+                        "temperatureRise": {
+                            "type": "number",
+                            "description": "K, whole part (OM's rise is the core alone)"
+                        },
+                        "lPrimeOverL": {
+                            "type": "number"
+                        },
+                        "windowWidth": {
+                            "type": "number",
+                            "description": "m"
+                        },
+                        "coilWidth": {
+                            "type": "number",
+                            "description": "m"
+                        },
+                        "meanLengthPerTurn": {
+                            "type": "number",
+                            "description": "m"
+                        },
+                        "voltPerTurn": {
+                            "type": "number",
+                            "description": "V"
+                        },
+                        "skinDepth": {
+                            "type": "number",
+                            "description": "m"
+                        },
+                        "totalApparentPower": {
+                            "type": "number",
+                            "description": "VA"
+                        }
+                    }
+                },
+                "windings": {
+                    "type": "array",
+                    "items": {
+                        "title": "lotusWindingResults",
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                            "windingId"
+                        ],
+                        "properties": {
+                            "windingId": {
+                                "type": "string",
+                                "pattern": "^[1-9][0-9]*$"
+                            },
+                            "wireArea": {
+                                "type": "number",
+                                "description": "m2"
+                            },
+                            "currentDensity": {
+                                "type": "number",
+                                "description": "A/m2"
+                            },
+                            "turnsPerLayer": {
+                                "type": "number"
+                            },
+                            "layers": {
+                                "type": "number"
+                            },
+                            "calculatedArea": {
+                                "type": "number",
+                                "description": "m2"
+                            },
+                            "nlvOrIp": {
+                                "type": "number"
+                            },
+                            "turns": {
+                                "type": "number"
+                            },
+                            "currentRms": {
+                                "type": "number",
+                                "description": "A"
+                            },
+                            "inductance": {
+                                "type": "number",
+                                "description": "H. Absent for a winding with no Lcal."
+                            },
+                            "proximityFactor": {
+                                "type": "number",
+                                "description": "Fr"
+                            },
+                            "dcResistance": {
+                                "type": "number",
+                                "description": "ohm at dcResistanceTemperature"
+                            },
+                            "dcResistanceTemperature": {
+                                "type": "number",
+                                "description": "degC at which the Lotus value holds. The repo says 25 C (models/winding.py:56) and 20 C (comparison.py:34-40); each value carries its own."
+                            },
+                            "acResistance": {
+                                "type": "number",
+                                "description": "ohm"
+                            },
+                            "mass": {
+                                "type": "number",
+                                "description": "kg"
+                            },
+                            "apparentPower": {
+                                "type": "number",
+                                "description": "VA"
+                            },
+                            "windingLoss": {
+                                "type": "number",
+                                "description": "W"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "omRun": {
+            "title": "omRun",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+                "stages"
+            ],
+            "description": "Facts of the OpenMagnetics run with no standard field. Absent means the engine was not run. Complete means no engine stage is refused; derive it from stages.",
+            "properties": {
+                "stages": {
+                    "type": "array",
+                    "items": {
+                        "title": "omRunStage",
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                            "name",
+                            "isOk"
+                        ],
+                        "properties": {
+                            "name": {
+                                "type": "string"
+                            },
+                            "isOk": {
+                                "type": "boolean"
+                            },
+                            "message": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                },
+                "coreGeometry": {
+                    "title": "omRunCoreGeometry",
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                        "effectiveArea": {
+                            "type": "number",
+                            "description": "m2, all stacks"
+                        },
+                        "effectiveVolume": {
+                            "type": "number",
+                            "description": "m3"
+                        },
+                        "effectiveLength": {
+                            "type": "number",
+                            "description": "m"
+                        },
+                        "windowRadialDepth": {
+                            "type": "number",
+                            "description": "m"
+                        },
+                        "windowAxialLength": {
+                            "type": "number",
+                            "description": "m"
+                        },
+                        "columnCount": {
+                            "type": "integer"
+                        },
+                        "windingWindowCount": {
+                            "type": "integer"
+                        }
+                    }
+                },
+                "magnetizingInductance": {
+                    "$ref": "#/$defs/measured",
+                    "description": "H"
+                },
+                "windings": {
+                    "type": "array",
+                    "items": {
+                        "title": "omRunWinding",
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                            "windingId"
+                        ],
+                        "properties": {
+                            "windingId": {
+                                "type": "string",
+                                "pattern": "^[1-9][0-9]*$"
+                            },
+                            "wireLabel": {
+                                "type": "string",
+                                "description": "The printed wire text, e.g. 'AWG 23 HPN' or '3 SQ foil'. Written by generate from the wire catalogue so the report needs no lookup."
+                            },
+                            "placedTurns": {
+                                "type": "integer"
+                            },
+                            "meanLengthPerTurn": {
+                                "type": "number",
+                                "description": "m"
+                            },
+                            "currentDensity": {
+                                "type": "number",
+                                "description": "A/m2"
+                            },
+                            "dcResistanceAt20C": {
+                                "type": "number",
+                                "description": "ohm. The standard array holds the wire-temperature value; the two are different quantities."
+                            },
+                            "wireLength": {
+                                "type": "number",
+                                "description": "m"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "legSymmetry": {
+            "title": "legSymmetry",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+                "rows"
+            ],
+            "description": "Two-leg engine figures beside one leg scaled by symmetry. Absent for a one-leg design.",
+            "properties": {
+                "rows": {
+                    "type": "array",
+                    "items": {
+                        "title": "legSymmetryRow",
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                            "quantity",
+                            "basis"
+                        ],
+                        "properties": {
+                            "quantity": {
+                                "title": "legSymmetryQuantity",
+                                "enum": [
+                                    "magnetizingInductance",
+                                    "fluxPeak",
+                                    "coreLoss",
+                                    "ohmicLoss",
+                                    "copperLoss",
+                                    "dcResistance",
+                                    "temperatureMax"
+                                ]
+                            },
+                            "windingId": {
+                                "type": "string"
+                            },
+                            "unit": {
+                                "title": "legSymmetryUnit",
+                                "enum": [
+                                    "H",
+                                    "T",
+                                    "W",
+                                    "ohm",
+                                    "degC"
+                                ]
+                            },
+                            "twoLegs": {
+                                "$ref": "#/$defs/measured"
+                            },
+                            "oneLeg": {
+                                "$ref": "#/$defs/measured"
+                            },
+                            "basis": {
+                                "type": "string",
+                                "description": "Plain text; an estimate says so."
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "archivePicture": {
+            "title": "archivePicture",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+                "key",
+                "stage"
+            ],
+            "properties": {
+                "key": {
+                    "type": "string",
+                    "description": "schematic, construction, termination-1, core, legs, field, wire, temp, views"
+                },
+                "stage": {
+                    "$ref": "#/$defs/stageName",
+                    "description": "A picture with no member was refused; the stage's refusal says why."
+                },
+                "kind": {
+                    "title": "archivePictureKind",
+                    "enum": [
+                        "tikz",
+                        "svg",
+                        "png"
+                    ]
+                },
+                "member": {
+                    "type": "string",
+                    "description": "Archive path. Absent when refused."
+                },
+                "sha256": {
+                    "$ref": "#/$defs/sha256"
+                },
+                "bytes": {
+                    "type": "integer"
+                },
+                "widthPx": {
+                    "type": "integer"
+                },
+                "heightPx": {
+                    "type": "integer"
+                }
+            }
+        },
+        "materials": {
+            "title": "outputMaterials",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+                "lookedUpAt",
+                "lines"
+            ],
+            "description": "The bill of materials as looked up at generate. Absent means no lookup was made.",
+            "properties": {
+                "lookedUpAt": {
+                    "type": "string",
+                    "description": "ISO 8601 UTC"
+                },
+                "lookupService": {
+                    "type": "string"
+                },
+                "lookup": {
+                    "title": "materialsLookup",
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                        "isOk"
+                    ],
+                    "properties": {
+                        "isOk": {
+                            "type": "boolean"
+                        },
+                        "refusal": {
+                            "$ref": "#/$defs/refusal"
+                        }
+                    }
+                },
+                "lines": {
+                    "type": "array",
+                    "items": {
+                        "title": "materialsLine",
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                            "description"
+                        ],
+                        "properties": {
+                            "item": {
+                                "type": "string"
+                            },
+                            "itemClassCode": {
+                                "type": "string"
+                            },
+                            "description": {
+                                "type": "string"
+                            },
+                            "specification": {
+                                "type": "string"
+                            },
+                            "quantity": {
+                                "type": "number"
+                            },
+                            "unit": {
+                                "type": "string"
+                            },
+                            "length": {
+                                "type": "number",
+                                "description": "m of wire; absent for a counted item"
+                            },
+                            "source": {
+                                "type": "string"
+                            },
+                            "datasheet": {
+                                "type": "string"
+                            },
+                            "note": {
+                                "type": "string",
+                                "description": "Design note only. Never a lookup error."
+                            }
+                        }
+                    }
+                },
+                "unmapped": {
+                    "type": "array",
+                    "items": {
+                        "title": "materialsUnmapped",
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                            "kind",
+                            "description"
+                        ],
+                        "properties": {
+                            "kind": {
+                                "type": "string"
+                            },
+                            "description": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                },
+                "notes": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "description": "For example 'coil does not fit its window'. Written at generate from the stage list."
+                }
+            }
         }
     },
     "additionalProperties": false

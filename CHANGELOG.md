@@ -19,7 +19,7 @@ MAJOR.
 
 ## [Unreleased]
 
-The next release is **3.1.0** (`VERSION`; 2.0.0 was never tagged, the additive `pcbDesignRules.layerToLayer` below raised it to 2.1.0, the additive bobbin family `ei` to 2.2.0, the additive material `density`/`provenance` to 2.3.0, the additive wire-material `specificHeat` to 2.4.0, the relaxed core/winding loss bounds to 2.5.0, the additive connection `leadConductor`/`exit` to 2.6.0,, the relaxed datasheet reactance sign to 2.7.0, the additive core `effectiveParameters.fillFactor` to 2.8.0, the additive datasheet coupled-inductor curves to 2.9.0, the additive datasheet balun variant to 2.10.0, the additive datasheet pinout to 2.11.0, the inherited PEAS `manufacturerInfo.orderableCodes` (MAS-RFC 0025) to 2.12.0, the additive bobbin `pinout.railDistance` to 2.13.0, the additive bobbin `pinout.railBlocks` to 2.14.0, the 43 renamed Norwe bobbin records in the *Breaking* block below to 3.0.0, and the `pinout.railBlocks` data added to 27 more Norwe formers after it to 3.1.0), a MAJOR one relative to 1.0.0 and to 2.x: the *Breaking* block below removes the
+The next release is **3.2.0-gpitel.1** (`VERSION`; 2.0.0 was never tagged, the additive `pcbDesignRules.layerToLayer` below raised it to 2.1.0, the additive bobbin family `ei` to 2.2.0, the additive material `density`/`provenance` to 2.3.0, the additive wire-material `specificHeat` to 2.4.0, the relaxed core/winding loss bounds to 2.5.0, the additive connection `leadConductor`/`exit` to 2.6.0,, the relaxed datasheet reactance sign to 2.7.0, the additive core `effectiveParameters.fillFactor` to 2.8.0, the additive datasheet coupled-inductor curves to 2.9.0, the additive datasheet balun variant to 2.10.0, the additive datasheet pinout to 2.11.0, the inherited PEAS `manufacturerInfo.orderableCodes` (MAS-RFC 0025) to 2.12.0, the additive bobbin `pinout.railDistance` to 2.13.0, the additive bobbin `pinout.railBlocks` to 2.14.0, the 43 renamed Norwe bobbin records in the *Breaking* block below to 3.0.0, the `pinout.railBlocks` data added to 27 more Norwe formers after it to 3.1.0, and the additive full-design fields below to 3.2.0-gpitel.1, a pre-release of the gpitel fork), a MAJOR one relative to 1.0.0 and to 2.x: the *Breaking* block below removes the
 top-level `masVersion` and `masConformance` fields, renames/replaces material records
 (`TMFD`, `Metglas`, `Finemet`) and turns the core coating thickness from a number into a
 `dimensionWithTolerance`, so a document that uses any of them becomes invalid or stops
@@ -27,6 +27,41 @@ resolving. Everything else below is additive (new optional fields and new record
 requirement relaxed.
 
 ### Added
+
+- **Full-design fields: design record, sizing, production test, hi-pot, termination, installation
+  and stored results (fork pre-release 3.2.0-gpitel.1; the termination group is MAS-RFC 0026).**
+  A MAS file can now hold every input of a wound-part design and the results generated from them.
+  Additive: every document that validated before still validates. Every new object is closed,
+  except the `runParameters` map.
+  - `magnetic.json`: optional `designRecord`, the title block (`drawingNumber`, `revision`,
+    `designer`, `client`, `itemNumber`, `date` as `YYYY-MM-DD`).
+  - `inputs/designRequirements.json`: optional `ratedApparentPower` (VA, > 0), `phases` (integer
+    >= 1; absent means 1), `sizing` (targets and hand-entered inputs of the area-product method:
+    flux and current density, k1 to k3, cooling ducts, core loss density, `legacyCoreType`,
+    breaks, `setInductance`, `windingMargin`, `dowellLayers`), `productionTest` (no-load voltage,
+    inductance and DC resistance tolerances as fractions below 1, and the inductance test
+    frequency), and `insulation.testVoltage` (hi-pot `voltage`, `voltageType` AC or DC, `duration`).
+  - `magnetic/coil.json`: optional `layerInsulationThickness` (m), `installation[]` (one entry per
+    bobbin: `flipped`, `windingSense`), `jumpers[]` (each two `{winding, end}` ends) and
+    `constructionSteps[]` (`kind`, `text`, `column`, `winding`, `layer`, `startSide`). On
+    `$defs/connection`: optional `benchSequence` (>= 1), `exitPosition` (`side` and `level` 1 to 5
+    on a bare tube, `afterPin` on a pinned bobbin), `terminalTag` and `unterminated`. On
+    `$defs/layer`: optional `numberWraps` (>= 1; absent means 1). The turn `orientation` enum moves
+    to `$defs/turnOrientation` (same values, same title, same generated type) so that
+    `installation.windingSense` shares it; `exitPosition.side` and `constructionStep.startSide`
+    share a new `$defs/coilSide` (`left`, `right`).
+  - `outputs.json`: optional `runRecord` (per-stage status, refusal, input hash, date and software
+    rows; `generationId` and `outputsDigest` tie the item to its picture archive), `lotusResults`,
+    `omRun`, `legSymmetry`, `pictures[]` (index of the archive members) and `materials` on an
+    outputs item, with new `$defs` `sha256`, `stageName`, `refusal` and `measured`.
+  - A splice between windings is a connection with `type: junction`, so the batch needs PEAS
+    49266a5 or later (`connectionType: junction`).
+  - Data: new insulation material `Glass Cloth Tape 4616` (Intertape, alias `GLASS`): glass cloth
+    tape, thermal class 155, 2500 V across its 0.178 mm total thickness, from the manufacturer's
+    technical data sheet.
+  - Generated C++ (`MAS.hpp`, quicktype 23.2.6): every existing type keeps its name and members;
+    41 types are added, each named by its schema title. `testVoltage.voltageType` is the same AC/DC
+    enum as the outputs `insulation[].voltageType`, so both stay `VoltageType`.
 
 - **Pin rail shape on a bobbin's pinout (ABT #3622).** Optional `pinout.railBlocks`
   (`magnetic/bobbin.json#/$defs/pinout`): the plastic that holds the pins, as the manufacturer draws

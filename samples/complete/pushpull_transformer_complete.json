@@ -31,12 +31,35 @@
             "insulation": {
                 "insulationType": "functional",
                 "overvoltageCategory": "II",
-                "pollutionDegree": "PD2"
+                "pollutionDegree": "PD2",
+                "testVoltage": {
+                    "voltage": 1500,
+                    "voltageType": "AC",
+                    "duration": 60
+                }
             },
             "maximumDimensions": {
                 "width": 0.045,
                 "height": 0.04,
                 "depth": 0.035
+            },
+            "ratedApparentPower": 120,
+            "phases": 1,
+            "sizing": {
+                "targetFluxDensity": 0.15,
+                "targetCurrentDensity": 4000000,
+                "waveformFactor": 4.0,
+                "stackingFactor": 1.0,
+                "windowUtilization": 0.4,
+                "legacyCoreType": "ferrite",
+                "coolingDucts": 0,
+                "breaks": 0
+            },
+            "productionTest": {
+                "voltageTolerance": 0.05,
+                "inductanceTolerance": 0.2,
+                "resistanceTolerance": 0.1,
+                "inductanceTestFrequency": 10000
             }
         },
         "operatingPoints": [
@@ -131,6 +154,14 @@
         ]
     },
     "magnetic": {
+        "designRecord": {
+            "drawingNumber": "PP-4812-001",
+            "revision": "A",
+            "designer": "Example Designer",
+            "client": "Example Client",
+            "itemNumber": "PP4812",
+            "date": "2026-12-20"
+        },
         "core": {
             "name": "ETD 44/22/15 3C95",
             "functionalDescription": {
@@ -149,28 +180,199 @@
                     "numberTurns": 16,
                     "numberParallels": 1,
                     "isolationSide": "primary",
-                    "wire": "Litz 60x0.1 - Grade 1 - Unserved"
+                    "wire": "Litz 60x0.1 - Grade 1 - Unserved",
+                    "connections": [
+                        {
+                            "type": "flyingLead",
+                            "end": "start",
+                            "terminalTag": "P1",
+                            "length": 0.1,
+                            "benchSequence": 1,
+                            "exitPosition": {
+                                "side": "left",
+                                "level": 1
+                            }
+                        },
+                        {
+                            "type": "flyingLead",
+                            "end": "finish",
+                            "terminalTag": "CT",
+                            "length": 0.1,
+                            "benchSequence": 2,
+                            "exitPosition": {
+                                "side": "right",
+                                "level": 1
+                            }
+                        }
+                    ]
                 },
                 {
                     "name": "Primary 2",
                     "numberTurns": 16,
                     "numberParallels": 1,
                     "isolationSide": "primary",
-                    "wire": "Litz 60x0.1 - Grade 1 - Unserved"
+                    "wire": "Litz 60x0.1 - Grade 1 - Unserved",
+                    "connections": [
+                        {
+                            "type": "flyingLead",
+                            "end": "start",
+                            "terminalTag": "CT",
+                            "length": 0.1,
+                            "benchSequence": 3,
+                            "exitPosition": {
+                                "side": "left",
+                                "level": 1
+                            }
+                        },
+                        {
+                            "type": "flyingLead",
+                            "end": "finish",
+                            "terminalTag": "P2",
+                            "length": 0.1,
+                            "benchSequence": 4,
+                            "exitPosition": {
+                                "side": "right",
+                                "level": 1
+                            }
+                        }
+                    ]
                 },
                 {
                     "name": "Secondary 1",
                     "numberTurns": 4,
                     "numberParallels": 4,
                     "isolationSide": "secondary",
-                    "wire": "Litz 105x0.1 - Grade 1 - Unserved"
+                    "wire": "Litz 105x0.1 - Grade 1 - Unserved",
+                    "connections": [
+                        {
+                            "type": "flyingLead",
+                            "end": "start",
+                            "terminalTag": "S1",
+                            "length": 0.1,
+                            "benchSequence": 5,
+                            "exitPosition": {
+                                "side": "left",
+                                "level": 1
+                            }
+                        },
+                        {
+                            "type": "flyingLead",
+                            "end": "finish",
+                            "terminalTag": "SCT",
+                            "length": 0.1,
+                            "benchSequence": 6,
+                            "exitPosition": {
+                                "side": "right",
+                                "level": 1
+                            }
+                        }
+                    ]
                 },
                 {
                     "name": "Secondary 2",
                     "numberTurns": 4,
                     "numberParallels": 4,
                     "isolationSide": "secondary",
-                    "wire": "Litz 105x0.1 - Grade 1 - Unserved"
+                    "wire": "Litz 105x0.1 - Grade 1 - Unserved",
+                    "connections": [
+                        {
+                            "type": "flyingLead",
+                            "end": "start",
+                            "terminalTag": "SCT",
+                            "length": 0.1,
+                            "benchSequence": 7,
+                            "exitPosition": {
+                                "side": "left",
+                                "level": 1
+                            }
+                        },
+                        {
+                            "type": "flyingLead",
+                            "end": "finish",
+                            "terminalTag": "S2",
+                            "length": 0.1,
+                            "benchSequence": 8,
+                            "exitPosition": {
+                                "side": "right",
+                                "level": 1
+                            }
+                        }
+                    ]
+                }
+            ],
+            "layerInsulationThickness": 5e-05,
+            "installation": [
+                {
+                    "flipped": false,
+                    "windingSense": "clockwise"
+                }
+            ],
+            "jumpers": [
+                {
+                    "ends": [
+                        {
+                            "winding": "Primary 1",
+                            "end": "finish"
+                        },
+                        {
+                            "winding": "Primary 2",
+                            "end": "start"
+                        }
+                    ]
+                },
+                {
+                    "ends": [
+                        {
+                            "winding": "Secondary 1",
+                            "end": "finish"
+                        },
+                        {
+                            "winding": "Secondary 2",
+                            "end": "start"
+                        }
+                    ]
+                }
+            ],
+            "constructionSteps": [
+                {
+                    "kind": "bobbin",
+                    "text": "Load the ETD 44 bobbin on the winder."
+                },
+                {
+                    "kind": "wind",
+                    "text": "Primary 1: 16 turns of Litz 60x0.1, start at the left flange.",
+                    "winding": "Primary 1",
+                    "layer": 1,
+                    "startSide": "left"
+                },
+                {
+                    "kind": "wind",
+                    "text": "Primary 2: 16 turns of Litz 60x0.1, start at the left flange.",
+                    "winding": "Primary 2",
+                    "layer": 2,
+                    "startSide": "left"
+                },
+                {
+                    "kind": "insulate",
+                    "text": "One wrap of polyester tape."
+                },
+                {
+                    "kind": "wind",
+                    "text": "Secondary 1: 4 turns of 4 parallel Litz 105x0.1, start at the left flange.",
+                    "winding": "Secondary 1",
+                    "layer": 3,
+                    "startSide": "left"
+                },
+                {
+                    "kind": "wind",
+                    "text": "Secondary 2: 4 turns of 4 parallel Litz 105x0.1, start at the left flange.",
+                    "winding": "Secondary 2",
+                    "layer": 4,
+                    "startSide": "left"
+                },
+                {
+                    "kind": "wrap",
+                    "text": "Two wraps of polyester tape over the coil."
                 }
             ]
         }

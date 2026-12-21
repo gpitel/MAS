@@ -76,6 +76,115 @@
                 "$ref": "#/$defs/turn"
             },
             "minItems": 1
+        },
+        "layerInsulationThickness": {
+            "type": "number",
+            "minimum": 0,
+            "description": "m. Thickness of the layer insulation stock the design calls for, paper or film (the Lotus sheet's LYR P). The construction drawing uses it for the outer wrap band. Absent means none. It adds no entry to layersDescription and feeds no Lotus formula: the TAPE column is the insulation build. Not the winder's interlayer setting, which the engine takes as a wind() argument."
+        },
+        "installation": {
+            "type": "array",
+            "description": "One entry per coil.bobbin entry, same order; a scalar bobbin is entry 0. Absent means installed as wound, sense unknown.",
+            "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "title": "installation",
+                "properties": {
+                    "flipped": {
+                        "type": "boolean",
+                        "default": false,
+                        "description": "Coil goes onto the core turned over from how it was wound."
+                    },
+                    "windingSense": {
+                        "$ref": "#/$defs/turnOrientation",
+                        "description": "Seen from the pin side, as wound. Drawing metadata."
+                    }
+                }
+            }
+        },
+        "jumpers": {
+            "type": "array",
+            "description": "Jumper wires, each joining two winding ends. Absent means none.",
+            "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "title": "jumper",
+                "required": [
+                    "ends"
+                ],
+                "properties": {
+                    "ends": {
+                        "type": "array",
+                        "minItems": 2,
+                        "maxItems": 2,
+                        "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "title": "jumperEnd",
+                            "required": [
+                                "winding",
+                                "end"
+                            ],
+                            "properties": {
+                                "winding": {
+                                    "type": "string",
+                                    "description": "Name of the winding, as in functionalDescription."
+                                },
+                                "end": {
+                                    "title": "jumperWindingEnd",
+                                    "enum": [
+                                        "start",
+                                        "finish"
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "constructionSteps": {
+            "type": "array",
+            "description": "Winder and assembly steps as reviewed, in order. Stored, never re-derived. Plain text; escaped at layout. Absent means the design states no steps.",
+            "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "title": "constructionStep",
+                "required": [
+                    "kind",
+                    "text"
+                ],
+                "properties": {
+                    "kind": {
+                        "title": "constructionStepKind",
+                        "enum": [
+                            "bobbin",
+                            "wind",
+                            "insulate",
+                            "wrap"
+                        ]
+                    },
+                    "text": {
+                        "type": "string"
+                    },
+                    "column": {
+                        "type": "integer",
+                        "minimum": 0
+                    },
+                    "winding": {
+                        "type": "string",
+                        "description": "Name of the winding this step winds, as in functionalDescription."
+                    },
+                    "layer": {
+                        "type": "integer",
+                        "minimum": 1
+                    },
+                    "startSide": {
+                        "$ref": "#/$defs/coilSide",
+                        "description": "Coil end, as wound, the winding's first step starts at."
+                    }
+                }
+            }
         }
     },
     "anyOf": [
@@ -135,12 +244,7 @@
                 },
                 "orientation": {
                     "description": "Way in which the turn is wound",
-                    "title": "turnOrientation",
-                    "type": "string",
-                    "enum": [
-                        "clockwise",
-                        "counterClockwise"
-                    ]
+                    "$ref": "#/$defs/turnOrientation"
                 },
                 "length": {
                     "description": "The length of the turn, referred from the center of its cross section, in m",
@@ -199,6 +303,24 @@
                 "coordinates"
             ],
             "additionalProperties": false
+        },
+        "turnOrientation": {
+            "description": "Way in which a turn is wound",
+            "title": "turnOrientation",
+            "type": "string",
+            "enum": [
+                "clockwise",
+                "counterClockwise"
+            ]
+        },
+        "coilSide": {
+            "description": "End of the coil, as wound on the winder.",
+            "title": "coilSide",
+            "type": "string",
+            "enum": [
+                "left",
+                "right"
+            ]
         },
         "layer": {
             "description": "Data describing one layer in a magnetic",
@@ -262,6 +384,11 @@
                             "type": "string"
                         }
                     ]
+                },
+                "numberWraps": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "Wraps of tape. Absent means 1."
                 },
                 "dimensions": {
                     "description": "Dimensions of the rectangle defining the layer",
@@ -821,6 +948,41 @@
                         "radial",
                         "axial"
                     ]
+                },
+                "benchSequence": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "Bench order of termination, 1 first. Absent means not stated."
+                },
+                "exitPosition": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "title": "exitPosition",
+                    "description": "Where along the flange the lead leaves. Independent of exit (radial or axial). Give side and level on a bare tube, afterPin on a pinned bobbin. Absent means not stated.",
+                    "properties": {
+                        "side": {
+                            "$ref": "#/$defs/coilSide",
+                            "description": "Coil end as wound. Zone 5L is side left, level 5."
+                        },
+                        "level": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 5
+                        },
+                        "afterPin": {
+                            "type": "number",
+                            "description": "10.5 is between pin 10 and 11."
+                        }
+                    }
+                },
+                "terminalTag": {
+                    "type": "string",
+                    "description": "Shop name of a lead or shield node on a bobbin with no such pin. Never a pin name; the engine does not read it. Absent means the end has no tag."
+                },
+                "unterminated": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "This winding end is intentionally not connected. Not used for a shield."
                 }
             },
             "additionalProperties": false

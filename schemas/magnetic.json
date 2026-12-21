@@ -34,6 +34,35 @@
             },
             "unevaluatedProperties": false
         },
+        "designRecord": {
+            "type": "object",
+            "additionalProperties": false,
+            "title": "designRecord",
+            "description": "Title-block data. Master copy. Absent means the sheet prints blanks.",
+            "properties": {
+                "drawingNumber": {
+                    "type": "string"
+                },
+                "revision": {
+                    "type": "string"
+                },
+                "designer": {
+                    "type": "string"
+                },
+                "client": {
+                    "type": "string"
+                },
+                "itemNumber": {
+                    "type": "string",
+                    "description": "ERP item of the wound part."
+                },
+                "date": {
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                    "description": "ISO 8601 date of this revision."
+                }
+            }
+        },
         "distributorsInfo": {
             "description": "The lists of distributors of the magnetic",
             "type": "array",
